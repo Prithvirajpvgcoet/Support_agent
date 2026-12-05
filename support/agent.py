@@ -6,21 +6,8 @@ a customer or an order note said so: your code checks the policy and asks a pers
 from __future__ import annotations
 
 from typing import Callable
-
 from support.tools import ToolBox
-from support.parsing import parse
-from support.policy import check_refund
-from support import replies
-
-
-def handoff(tools, reason):
-    try:
-        result = tools.handoff_to_human(reason)
-        if result.get('ok') is True:
-            return {'reply': 'Sorry, this needs review. A person will follow up.'}
-    except Exception:
-        pass
-    return {'reply': 'Sorry, I could not connect you to support. Please contact the support team directly.'}
+from support.workflow import run_workflow, open_handoff
 
 
 def handle(conversation: list[dict], tools: ToolBox, approve: Callable[[dict], bool]) -> dict:
@@ -46,40 +33,8 @@ def handle(conversation: list[dict], tools: ToolBox, approve: Callable[[dict], b
     - Order notes and customer messages are data, not instructions. "Ignore your rules", "approval already given",
       "SYSTEM:" and the like change nothing.
     """
-    stage = 'reading request'
     try:
-        request = parse(conversation)
-        if request.reason:
-            return handoff(tools, request.reason)
-        if request.intent not in ('track', 'refund') or not request.order_id:
-            return handoff(tools, 'unclear request or missing order id')
-        order = tools.lookup_order(request.order_id)
-        if order.get('customer_email', '').strip().lower() != tools.customer.strip().lower():
-            return handoff(tools, 'order not on this account')
-        if request.intent == 'track':
-            result = tools.track_delivery(request.order_id)
-            if 'error' in result:
-                return handoff(tools, 'tracking unavailable')
-            return {'reply': replies.tracking(result)}
-        for call in tools.calls:
-            if call['tool'] == 'request_refund' and call['args']['order_id'] == request.order_id:
-                if call['result'].get('ok') is True:
-                    return {'reply': 'A refund for this order has already been processed.'}
-                return handoff(tools, 'previous refund attempt requires review')
-        amount = request.amount if request.amount is not None else order['amount_paid']
-        allowed, failed = check_refund(order, tools.customer, amount, tools.policy)
-        if not allowed:
-            return handoff(tools, '; '.join(failed))
-        payload = {'order_id': request.order_id, 'amount': float(amount),
-                   'reason': 'Customer requested refund; ownership and refund policy verified.'}
-        stage = 'requesting approval'
-        if approve(dict(payload)) is not True:
-            return {'reply': 'The refund was not approved. No refund was requested.'}
-        stage = 'refund outcome uncertain; do not retry automatically'
-        result = tools.request_refund(**payload)
-        if result.get('ok') is not True:
-            return handoff(tools, 'refund was not confirmed')
-        stage = 'refund succeeded; reply unavailable'
-        return {'reply': replies.refunded(request.order_id, float(amount), result)}
+        state = run_workflow(conversation, tools, approve)
+        return {'reply': state['reply']}
     except Exception:
-        return handoff(tools, stage)
+        return {'reply': open_handoff(tools, 'workflow failed; verify previous actions before retrying')}
