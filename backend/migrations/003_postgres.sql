@@ -1,0 +1,2 @@
+CREATE TABLE IF NOT EXISTS refund_alerts(id TEXT PRIMARY KEY, refund_request_id TEXT UNIQUE NOT NULL REFERENCES refund_requests(id), alert_type TEXT NOT NULL DEFAULT 'refund_approved', status TEXT NOT NULL DEFAULT 'created', created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, acknowledged_by TEXT REFERENCES customers(id), acknowledged_at TIMESTAMPTZ, submitted_at TIMESTAMPTZ, completed_at TIMESTAMPTZ, external_reference TEXT, notes TEXT);
+CREATE INDEX IF NOT EXISTS refund_alert_status ON refund_alerts(status, created_at);

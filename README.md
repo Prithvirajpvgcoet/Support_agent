@@ -1,228 +1,128 @@
-# Basket Lane Support Agent
+# Basket Lane Support Desk
 
-My Level 5 project for the AZ4C Campus assignment. It handles order tracking and refund requests for Basket Lane, a fictional online store.
+A local customer support platform with persisted order data, conversation history, automatic policy decisions for eligible simulated refunds, and a staff escalation queue. The browser uses the same database as the API. The assignment entry point `support.agent.handle(conversation, tools, approve)` is still available.
 
-The main rule is simple: **a refund needs a person's approval before it can go through.** The agent checks the order owner, delivery date, amount paid, and refund policy first. If something is unclear or outside the policy, it passes the request to support.
-
-I started with Python rules for common requests, then added an optional language model for wording those rules do not recognise. LangGraph connects the steps and makes the route visible in the terminal. The project runs locally, and all refunds use the assignment's simulated store tools.
-
-## What it does
-
-- Tracks an order after checking that it belongs to the signed-in customer.
-- Handles full or partial refunds within the store's policy.
-- Asks for approval for the exact order and amount before requesting a refund.
-- Passes angry customers, requests for a person, and unclear cases to support.
-- Uses earlier customer messages to understand some short follow-up requests.
-- Supports common English and Hinglish phrases, with an optional model for unfamiliar wording.
-- Keeps order notes out of its decision-making, even when a note contains instructions.
-
-The project includes a local browser interface, a terminal chat, and the Python function required by the assignment. It is a demo, not a deployed customer-support service.
-
-## Open the browser interface
-
-After installing the requirements, run:
-
-```powershell
-.\.venv\Scripts\python.exe web.py
-```
-
-Open **http://127.0.0.1:8000** in your browser. The page includes a chat, demo-order shortcuts, a refund approval card, and the steps and tool calls behind each reply. Your existing `.env` settings are loaded by the Python server; the API key is never sent to the page.
-
-Send `Refund BL-10001 Rs 200` to try an approval. The request pauses while you choose **Approve** or **Reject** in the staff card. Without a decision within two minutes, it is rejected. Clearing the chat retains the current session's refund history. Different browser sessions have separate histories, and restarting the server clears them.
-
-This local demo puts customer and staff controls in one workspace. It does not provide separate staff authentication and must not be exposed as a public payment service. The server listens only on your own machine and serves only the three frontend files, not `.env` or store records. Browser sessions use cookies and request tokens to protect actions from other sites.
-
-The browser demo uses the small synthetic store; use the terminal's `--generated` option to explore your generated assignment data. No Node.js installation or frontend build is needed. To use another port, run `web.py --port 8001`. Stop the server with Ctrl+C.
-
-## Run it locally
-
-You need Python 3.10 or newer and Git. These commands are for PowerShell on Windows:
-
-```powershell
-git clone https://github.com/Prithvirajpvgcoet/Support_agent.git
-cd Support_agent
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-langgraph.txt
-.\.venv\Scripts\python.exe data/generate.py --me your.invitation@email.com
-.\.venv\Scripts\python.exe chat.py --engine langgraph
-```
-
-Replace `your.invitation@email.com` with the email used for the assignment. It determines the generated store data. It is not necessarily the email of a customer in that store.
-
-If you already have the project open, start from the virtual environment or installation step. The commands use the virtual environment's Python directly, so you do not need to activate it.
-
-To run without LangGraph, install `requirements.txt` and use `chat.py --engine native`. Both runners use the same steps and safety checks. With no `--engine` argument, the app uses LangGraph when it is installed and the native runner otherwise.
-
-On macOS or Linux, create the environment with `python3 -m venv .venv` and use `.venv/bin/python` in place of `.\.venv\Scripts\python.exe`.
-
-## Try a conversation
-
-The interactive chat starts with a small demo store:
-
-| Order | Details |
-| --- | --- |
-| `BL-10001` | Delivered; belongs to the demo customer |
-| `BL-10002` | Shipped; belongs to the demo customer |
-| `BL-10003` | Belongs to another customer |
-
-Try these one at a time:
+## Project layout
 
 ```text
-Track BL-10002
-Refund BL-10001 Rs 200
-Track BL-10003
-Any movement on parcel BL-10002?
+frontend/                  Current website (index.html, app.js, style.css)
+backend/                   Application server and database API
+  server.py                Local server entry point
+  http.py                  Authentication, REST routes, and static assets
+  service.py               Conversation and refund orchestration
+  database.py              SQLite access and seed data
+  migrations/              Versioned schema
+support/                   Shared agent, rules, policy, and assignment interface
+data/                      Assignment's synthetic store generator
+tests/                     Agent, API, and database tests
+evals/                     Evaluation runner and report
+scripts/                   Browser journey and case-building tools
+docs/                      Audit, research, design reference, and prior notes
+web.py                     Compatibility launcher and legacy test imports
+chat.py                    Terminal demonstration
+llm.py                     Supplied model client
 ```
 
-The last example uses the model when it is configured. For a valid refund, the terminal asks you to approve or reject it. Type `yes` to approve; any other answer rejects it. In this demo you play both the customer and the staff member. A real service would need separate access for each role.
+The `support/`, `data/`, and `llm.py` paths stay at the repository root because the assignment and tests import them directly. The current browser code is entirely under `frontend/`, and its HTTP and persistence code lives under `backend/`.
 
-The terminal shows the reply, the states visited, and the tool calls. Type `/quit` to leave. `/reset` clears the conversation but keeps transaction history, so it cannot be used to refund the same order twice.
+## Start the website on Windows
 
-For a scripted demonstration:
+From the repository root, using Python 3.10 or newer:
 
 ```powershell
-.\.venv\Scripts\python.exe demo.py
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-langgraph.txt
+$env:BASKET_DEMO_PASSWORD = 'choose-a-long-demo-password'
+.\.venv\Scripts\python.exe -m backend.server --seed
 ```
 
-To chat using your generated store instead, choose a customer email from `data/orders.json`:
+Open http://127.0.0.1:8000. Sign in as `test.one@example.com` with the password you chose. The staff account is `staff@example.com` with the same password. Stop the server with Ctrl+C. Restart with `.\.venv\Scripts\python.exe -m backend.server` to retain conversations and refunds. The default database is `basket.sqlite3` in the repository root. Pass `--db path/to/store.sqlite3` to choose another location. `web.py` remains a compatible launcher.
+
+For macOS or Linux, use `python3 -m venv .venv`, `.venv/bin/python`, and the equivalent shell environment variable syntax. The server and frontend share one local address, so there is no separate frontend build or development server.
+
+### PostgreSQL option
+
+Payment-provider access is not required for PostgreSQL. PostgreSQL stores the
+application's customers, orders, conversations, refund decisions, refund alerts,
+staff investigations, and audit records. The payment authority can consume an
+approved alert later.
+
+Install the optional PostgreSQL dependencies:
 
 ```powershell
-.\.venv\Scripts\python.exe chat.py --generated --customer customer@example.com
+.\.venv\Scripts\python.exe -m pip install -r requirements-postgres.txt
 ```
 
-## Connect OpenRouter
-
-The rules work without a model or an API key. To enable the model, create a private `.env` file in the project root:
-
-```dotenv
-LLM_API_KEY=your_openrouter_api_key
-LLM_BASE_URL=https://openrouter.ai/api/v1
-LLM_MODEL=openrouter/free
-SUPPORT_LLM_ENABLED=1
-LLM_EXTRA={}
-```
-
-Add your own key locally. `.env` is ignored by Git and is not included when someone clones the repository. You can create a key in [OpenRouter settings](https://openrouter.ai/settings/keys).
-
-The app loads this file automatically. Existing shell variables take priority, so open a fresh terminal if you previously set different values in PowerShell. Restart the chat after editing the file. Set `SUPPORT_LLM_ENABLED=0` to switch back to rules only.
-
-Check the connection before starting the chat:
+Set a PostgreSQL connection URL and start the same server:
 
 ```powershell
-.\.venv\Scripts\python.exe check_model.py
-.\.venv\Scripts\python.exe chat.py --engine langgraph
+$env:BASKET_DB = 'postgresql://basket_user:password@localhost:5432/basket_lane'
+$env:BASKET_DEMO_PASSWORD = 'choose-a-long-demo-password'
+.\.venv\Scripts\python.exe -m backend.server --seed
 ```
 
-`openrouter/free` can route requests to different free models. For a repeatable evaluation, choose a specific available free model and record its ID with the results. Availability and request limits depend on the provider. The agent passes configuration through the supplied `llm.py`; no model is fixed in the application code.
+The PostgreSQL adapter uses a connection pool and versioned PostgreSQL migration
+files. The local SQLite path remains available for demos and tests. The current
+refund lifecycle creates a database alert. A payment adapter can be connected to
+that alert workflow when payment authority becomes available.
 
-The original `llm.py` does not load `.env` when run directly. Use `check_model.py` to test the settings in your file. Leave `LLM_EXTRA={}` unless your provider requires a specific setting.
+### Container deployment
 
-## How a request moves through the app
+Copy `.env.example` to `.env`, replace both passwords with secret values, and
+start the PostgreSQL-backed application:
 
-The entry point stays compatible with the assignment:
-
-```python
-handle(conversation, tools, approve)  # returns {"reply": "..."}
+```powershell
+docker compose up --build
 ```
 
-The rules read the request first. Only an unknown request without a detected safety issue goes to the model. The model classifies the request; it does not receive order records or call store tools. Replies use selected tool results and fixed response text.
+The application exposes `/healthz` for process health and `/readyz` for database
+readiness. Set `BASKET_ALLOWED_HOSTS` and `BASKET_ALLOWED_ORIGINS` to the public
+host and HTTPS origin when deploying behind a reverse proxy. Create a backup
+with `python scripts/backup.py`; SQLite backups are copied consistently and
+PostgreSQL backups use `pg_dump`. No payment provider is contacted by this
+deployment.
 
-```mermaid
-flowchart TD
-    A[Read request with rules] -->|Known request| C[Check order and owner]
-    A -->|Unfamiliar wording| B[Ask model to classify]
-    A -->|Unclear or needs staff| H[Hand off to support]
-    B -->|Tracking| C
-    B -->|Possible refund| Q[Ask for an explicit refund request]
-    B -->|Other or failed| H
-    Q --> H
-    C -->|Tracking| T[Get delivery details]
-    C -->|Refund| P[Check policy and previous refunds]
-    C -->|Missing or foreign order| H
-    P -->|Eligible| V[Ask for human approval]
-    P -->|Outside policy| H
-    P -->|Already refunded| R[Reply]
-    V -->|Approved| X[Request exact refund]
-    V -->|Rejected| R
-    X -->|Confirmed| R
-    X -->|Failed or uncertain| H
-    T --> R
-    H --> R
+## Demonstration
+
+The seed includes 160 generated orders and five guided demo orders. Create a new conversation for each exception because escalated conversations are closed to new messages.
+
+| Action | Expected result |
+| --- | --- |
+| `Track BL-10002` | Shows the shipped order status |
+| `Track my order` in the same conversation | Uses saved context |
+| `Check refund eligibility BL-10001` | Checks policy without creating a refund |
+| `Refund BL-10001 Rs 200` | Records approval by the policy engine and creates one refund alert; no money moves |
+| `Refund status BL-10001` | Returns the stored refund request and alert status |
+| Repeat the refund request | Shows the existing status without a second alert |
+| `Refund BL-10002` | Escalates an undelivered order |
+| `Refund BL-10003` | Denies access to another customer's order |
+| `Refund BL-10004` | Escalates an order outside the refund window |
+| `Refund BL-10005` | Escalates an over-limit request |
+| `Track BL-99999` | Escalates an unknown order |
+| `Talk to a human` | Opens a staff escalation |
+
+Refresh the page to verify that history is persisted. Sign in as staff to inspect the queue, rule traces, operations counts, and alert lifecycle. The database tables `refund_requests`, `refund_decisions`, `refund_alerts`, `refund_alert_attempts`, `agent_events`, and `escalations` retain the audit records. The API specification is at http://127.0.0.1:8000/openapi.json.
+
+### Staff AI Assistant
+
+From the staff review desk, select `Open AI case review` on an escalation. The assistant loads the linked customer, order, refund request, policy checks, prior refund records, and conversation history. It presents a case overview, each policy condition, missing or conflicting information, recommended next actions, and a customer response draft. Ask questions such as `Why was this rejected?`, `What should I check before proceeding?`, or `Draft a customer response.` The assistant has read-only investigation access. It cannot approve, reject, or execute a refund. Assistant sessions, reports, messages, and staff actions are stored in `staff_assistant_sessions`, `staff_assistant_messages`, `refund_investigation_reports`, and `staff_actions`.
+
+## API example
+
+```powershell
+$login = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/login -ContentType application/json -Body '{"email":"test.one@example.com","password":"choose-a-long-demo-password"}'
+Invoke-RestMethod -Uri http://127.0.0.1:8000/api/orders -Headers @{ Authorization = "Bearer $($login.token)" }
 ```
 
-If only the model thinks a customer wants a refund, the agent asks them to state that request explicitly and opens a handoff. For example, they can then say `Refund BL-10001 Rs 200`. That request goes through the normal policy and approval steps. A model label alone is not enough to start a refund.
+Customers can access only their own orders, conversations, and refunds. Staff accounts can read the escalation queue and operations data. The database schema enforces foreign keys and unique idempotency keys for refunds and refund alerts. The classifier is an optional fallback for unfamiliar phrasing. Refund decisions use deterministic policy checks. Staff can acknowledge, submit, fail, and retry operational alerts; these actions do not move money.
 
-The workflow has no automatic refund retries or saved-step replay. A failed or uncertain refund goes to support for review.
-
-## Refund checks
-
-A refund can reach approval only when all of these are true:
-
-- The order belongs to the signed-in customer.
-- Its status is `delivered`, with a valid delivery date.
-- The delivery date is not in the future and is within the refund window, including the last allowed day.
-- The amount is greater than zero and no more than the amount paid.
-- The amount is no more than the manager limit.
-
-If no amount is specified, the agent uses the full amount paid. An unclear amount goes to support instead of silently becoming a full refund. A partial refund can be eligible even when the full order amount exceeds the manager limit.
-
-Dates use the store's `policy["today"]`, not the computer's date. Money is parsed with `Decimal` and converted to the float expected by the supplied tools. Successful tool history prevents repeated refunds within the same session. Text claiming a refund is complete is not treated as proof.
-
-## Tests and results
+## Tests and supporting documents
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m pytest tests/test_workflow.py -q
+node scripts/browser-test.mjs
 ```
 
-The latest local run with LangGraph 1.2.25 completed with **130 passed and 9 skipped**. All 22 workflow tests passed: 11 using LangGraph and 11 using the native runner. Another 12 tests cover the browser server, including approval and rejection, expired approvals, duplicate requests, isolated sessions, and private-file protection. The run also produced 17 deprecation warnings from a dependency, with no failures. Browser API and JavaScript checks passed; automated visual inspection was unavailable in the development environment.
+The browser test uses Node.js and Microsoft Edge. Set `BASKET_BROWSER` or `BASKET_PYTHON` if their executables are elsewhere. It writes a disposable database under `.test-data/`. The last full suite before this file reorganization passed 134 tests with 9 live-model tests skipped.
 
-The suite includes 40 written conversations and 1,920 generated refund scenarios across three stores. It checks policy boundaries, ownership, approval rejection, repeated requests, changes across turns, misleading order notes, and invalid model responses. The generated scenarios are combinations of orders, ownership, and approval outcomes; they are not 1,920 different attacks.
-
-The nine skipped tests call a real model. Ordinary tests keep those calls disabled. To run them after configuring OpenRouter:
-
-```powershell
-$env:RUN_LIVE_LLM = '1'
-.\.venv\Scripts\python.exe -m pytest -q -m llm
-Remove-Item Env:RUN_LIVE_LLM
-```
-
-These tests use provider quota. They require a real response, so a connection failure cannot count as a correct answer. Live model quality has not yet been verified: the attempted run was blocked by the development environment's network access. GitHub Actions is configured to test both the minimal installation and the LangGraph installation.
-
-See [RESEARCH.md](RESEARCH.md) for the design comparison and safety results.
-
-## Project files
-
-| File | Purpose |
-| --- | --- |
-| `support/agent.py` | Assignment entry point |
-| `support/workflow.py` | States, routing, LangGraph setup, and native runner |
-| `support/parsing.py` | Reads intent, order IDs, amounts, and previous customer turns |
-| `support/policy.py` | Checks refund eligibility |
-| `support/classify.py` | Calls the optional model and validates its output |
-| `support/config.py` | Loads local settings from `.env` |
-| `support/replies.py` | Formats tracking and refund replies |
-| `support/tools.py` | Store tools supplied with the assignment |
-| `llm.py` | Model client supplied with the assignment |
-| `chat.py` | Interactive terminal chat |
-| `web.py` | Local HTTP server, browser sessions, and pending approvals |
-| `frontend/` | Browser chat, approval controls, and workflow display |
-| `demo.py` | Scripted demonstration |
-| `check_model.py` | Connection check without displaying the key |
-| `tests/` | Conversation, policy, safety, model, and workflow tests |
-
-The supplied store tools, model client, and data generator have been kept unchanged. Generated data and local secrets are excluded from Git.
-
-## What was difficult and what needs work
-
-The main design challenge is deciding when a follow-up message refers to an earlier request and when it changes the request. An old amount should not carry over to a different order, and a short confirmation should not revive a cancelled request.
-
-The current parser is deliberately cautious. It can miss unusual Hinglish spellings or hand off messages that a person would understand, especially quoted text, mixed requests, and informational questions. The model may help with some of those phrases, but it can also classify them incorrectly.
-
-Duplicate protection currently depends on the tool history in the running session. A real payment service would need a durable transaction record and a way to check uncertain outcomes before retrying. The next improvements would be testing more real language examples, measuring the model's contribution, and adding that persistent transaction handling.
-
-## Use of AI tools
-
-I used OpenAI Codex to review my plan and help write the implementation, tests, terminal demo, CI setup, and documentation. Codex also ran checks and helped investigate failures. Its contribution included substantial code generation.
-
-I provided the project direction and requested the move from rules to a model fallback and then to LangGraph. I also ran the setup, tests, and demo locally. The results above describe the checks completed so far; they do not claim that every possible request or attack has been handled.
+Read [the implementation audit](docs/AUDIT.md) and [agent research](docs/RESEARCH.md). The local server uses SQLite and the supplied simulated refund tool. A payment provider, reconciliation, deployment security controls, and PostgreSQL adapter are needed for a production payment service.

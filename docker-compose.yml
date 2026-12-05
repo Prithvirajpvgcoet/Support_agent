@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: basket_lane
+      POSTGRES_USER: basket
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment}
+    volumes:
+      - basket-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U basket -d basket_lane"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    environment:
+      BASKET_DB: postgresql://basket:${POSTGRES_PASSWORD}@postgres:5432/basket_lane
+      BASKET_DEMO_PASSWORD: ${BASKET_DEMO_PASSWORD:?Set BASKET_DEMO_PASSWORD in your environment}
+      SUPPORT_LLM_ENABLED: ${SUPPORT_LLM_ENABLED:-0}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  basket-postgres:

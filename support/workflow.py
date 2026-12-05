@@ -25,7 +25,7 @@ class State(TypedDict, total=False):
 
 
 EDGES = {
-    'parse_rules': ['llm_classify', 'resolve_order', 'handoff'],
+    'parse_rules': ['llm_classify', 'resolve_order', 'handoff','respond'],
     'llm_classify': ['resolve_order', 'confirm_refund', 'handoff'],
     'resolve_order': ['track', 'check_policy', 'handoff'],
     'track': ['respond', 'handoff'],
@@ -53,12 +53,16 @@ def nodes_for(tools, approve):
 
     def parse_rules(state):
         request = parse(state['conversation'])
+        if request.reason == 'polite close':
+            return {'request': request, 'reply': 'You’re welcome! Is there anything else I can help with?', 'next': 'respond'}
         if request.reason:
             return {'request': request, **reject(request.reason)}
         return {'request': request, 'next': 'llm_classify' if request.intent == 'other' else 'resolve_order'}
 
     def llm_classify(state):
         intent = classify(state['conversation'])
+        if intent in ('human', 'angry'):
+            return reject('language classification detected ' + intent)
         if intent == 'refund':
             return {'next': 'confirm_refund'}
         if intent != 'track':
@@ -70,8 +74,10 @@ def nodes_for(tools, approve):
         if not request.order_id or request.intent not in ('track', 'refund'):
             return reject('unclear request or missing order id')
         order = tools.lookup_order(request.order_id)
+        if 'error' in order:
+            return reject('order not found or not available on this account')
         if order.get('customer_email', '').strip().lower() != tools.customer.strip().lower():
-            return reject('order not on this account')
+            return reject('order not found or not available on this account')
         return {'order': order, 'next': 'track' if request.intent == 'track' else 'check_policy'}
 
     def track(state):
@@ -92,7 +98,8 @@ def nodes_for(tools, approve):
         if not allowed:
             return reject('; '.join(failed))
         return {'payload': {'order_id': request.order_id, 'amount': float(amount),
-                           'reason': 'Customer requested refund; ownership and refund policy verified.'},
+                           'reason': ('Customer requested refund; ownership and refund policy verified.' +
+                                      (' Injection-like text was detected and ignored.' if request.injection else ''))},
                 'next': 'approve_refund'}
 
     def approve_refund(state):

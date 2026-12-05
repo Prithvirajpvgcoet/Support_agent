@@ -1,0 +1,2 @@
+-r requirements-langgraph.txt
+psycopg[binary,pool]>=3.2,<4

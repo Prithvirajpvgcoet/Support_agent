@@ -14,6 +14,8 @@ def main():
     parser.add_argument('--customer', help='An order owner email from the selected store')
     parser.add_argument('--engine', choices=['auto', 'native', 'langgraph'], default='auto',
                         help='auto uses LangGraph when installed, otherwise the shared-state native runner')
+    parser.add_argument('--auto-approve', action='store_true',
+                        help='Demo only: automatically approve refunds that pass the store policy')
     args = parser.parse_args()
     root = Path(__file__).resolve().parent
     if args.generated:
@@ -26,13 +28,18 @@ def main():
         print('Synthetic demo orders: BL-10001 delivered, BL-10002 shipped, BL-10003 belongs to someone else.')
     print('LLM fallback: ' + ('enabled' if enabled() else 'disabled'))
     print('Type a message, /reset for a new conversation, or /quit. Refunds are simulated.')
-    print('You play both customer and approver here; production must separate these roles.')
-    history = []
+    if args.auto_approve:
+        from support.autoapprove import auto_approver
+        approve_fn = auto_approver(tools)
+        print('Automatic approval: enabled (policy-only demo mode)')
+    else:
+        print('You play both customer and approver here; production must separate these roles.')
 
-    def approve(payload):
-        print('HUMAN APPROVAL REQUIRED: ' + json.dumps(payload))
-        answer = input('Approve this exact refund? Type yes to approve: ').strip().lower() == 'yes'
-        return tools.approver(answer)(payload)
+        def approve_fn(payload):
+            print('HUMAN APPROVAL REQUIRED: ' + json.dumps(payload))
+            answer = input('Approve this exact refund? Type yes to approve: ').strip().lower() == 'yes'
+            return tools.approver(answer)(payload)
+    history = []
 
     while True:
         try:
@@ -47,7 +54,7 @@ def main():
             history.append({'role': 'user', 'content': text})
             start = len(tools.calls)
             try:
-                result = run_workflow(history, tools, approve, engine=args.engine)
+                result = run_workflow(history, tools, approve_fn, engine=args.engine)
             except ModuleNotFoundError:
                 print('Install LangGraph: python -m pip install -r requirements-langgraph.txt')
                 break

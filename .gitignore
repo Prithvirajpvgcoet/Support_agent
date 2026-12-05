@@ -3,8 +3,11 @@ data/policy.json
 __pycache__/
 .pytest_cache/
 .env
+.eval-data/
 .env.*
 .venv/
 .test-data/
 .test-tmp*/
 pytest-cache-files-*/
+*.sqlite3*
+basket-seed/

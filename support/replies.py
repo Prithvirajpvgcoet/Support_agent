@@ -6,6 +6,13 @@ def tracking(result):
     for key, label in [('courier', 'Courier'), ('eta', 'Expected delivery'), ('delivered_date', 'Delivered')]:
         if result.get(key):
             parts.append(f'{label}: {result[key]}.')
+    events = result.get('tracking')
+    if isinstance(events, list) and events:
+        last = events[-1]
+        if isinstance(last, dict):
+            detail = ', '.join(f'{k.replace("_", " ")}: {v}' for k, v in last.items() if v)
+            if detail:
+                parts.append(f'Latest tracking event: {detail}.')
     return ' '.join(parts)
 
 

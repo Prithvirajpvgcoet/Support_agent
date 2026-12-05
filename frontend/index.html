@@ -1,32 +1,15 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Basket Lane | Support desk</title>
-  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Basket Lane Support</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script>
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="/" aria-label="Basket Lane home"><span class="logo">b.</span>basket lane<span class="brand-note">support desk</span></a><span class="local">LOCAL DEMO</span></header>
-  <main class="workspace">
-    <aside class="sidebar">
-      <div class="eyebrow">YOUR WORKSPACE</div><h1>A little help,<br>a lot less hassle.</h1>
-      <p class="intro">Track a delivery, request a refund, or get a person involved.</p>
-      <section aria-labelledby="orders-title"><div class="section-heading"><h2 id="orders-title">Your demo orders</h2><span class="small">2 orders</span></div><div id="orders"></div></section>
-      <section class="try"><h2>Try a conversation</h2><button class="suggestion" data-prompt="Any movement on parcel BL-10002?">Ask in your own words</button><button class="suggestion" data-prompt="I want to speak to a person">Talk to support</button><button class="suggestion" data-prompt="Track BL-10003">Check another customer's order</button></section>
-      <div class="sidebar-note"><span class="mini-icon">i</span><p>This workspace uses made-up orders. No real payments are made.</p></div>
-    </aside>
-    <section class="chat-panel" aria-labelledby="chat-title">
-      <header class="panel-heading"><div><div class="eyebrow">BASKET LANE CARE</div><h2 id="chat-title">How can we help?</h2></div><button id="reset" class="text-button">Clear chat</button></header>
-      <div id="error" class="error" role="alert" hidden></div>
-      <div class="messages" id="messages" role="log" aria-live="polite" aria-label="Conversation"></div>
-      <div class="composer-wrap"><p id="progress" class="progress" role="status">Connecting to your support desk…</p><form id="chat-form"><label class="sr-only" for="message">Your message</label><textarea id="message" rows="2" maxlength="12000" placeholder="Tell us what you need help with…" required></textarea><button id="send" class="primary" type="submit">Send message</button></form><p class="composer-note">Enter to send · Shift + Enter for a new line</p></div>
-    </section>
-    <aside class="details-panel">
-      <section class="approval-section"><div class="eyebrow">STAFF VIEW · DEMO</div><h2>Refund approval</h2><p class="muted">You play the staff member here. Refunds wait for your decision.</p><div id="approval" aria-live="polite"></div></section>
-      <section class="activity"><div class="section-heading"><h2>Behind the reply</h2><span id="engine" class="tag">Ready</span></div><p class="muted" id="model-status">Checking model settings…</p><ol id="trace" class="trace"></ol><details><summary>Tool activity</summary><div id="calls" class="calls">No tools used yet.</div></details></section>
-      <div class="privacy-note"><strong>Your key stays private.</strong><p>Model settings live on the local Python server, not in this page.</p></div>
-    </aside>
+  <header class="topbar"><a class="brand" href="/">basket lane <span>support</span></a><div class="topbar-right"><span id="notice" role="status">Ready</span><button id="logout" class="ghost" hidden>Sign out</button></div></header>
+  <main class="shell">
+    <form id="login" class="login-card card"><div class="eyebrow">BASKET LANE SUPPORT</div><h1>Keep every customer moving.</h1><p class="muted">Sign in to manage orders, conversations, and refund decisions.</p><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="primary wide">Sign in</button><details><summary>Create a customer account</summary><label>Name<input name="name" autocomplete="name"></label><button value="register" class="secondary wide">Register</button></details></form>
+    <section id="customer" hidden><div class="page-heading"><div><div class="eyebrow">CUSTOMER WORKSPACE</div><h1>Your support desk</h1><p class="muted">Track an order or get a refund decision in a few steps.</p></div><button id="new" class="secondary">New conversation</button></div><div class="customer-layout"><aside><section class="card side-card"><div class="section-heading"><h2>Your orders</h2><span class="count" id="order-count"></span></div><div id="orders"></div></section><section class="card side-card"><div class="section-heading"><h2>Refunds</h2></div><div id="refunds"></div></section></aside><section class="card conversation-card"><div class="conversation-heading"><div><div class="eyebrow">CONVERSATION</div><h2>How can we help?</h2></div><select aria-label="Conversation history" id="history"></select></div><div id="thread" aria-live="polite"></div><form id="chat" class="composer"><textarea name="content" required maxlength="12000" placeholder="Ask about an order or refund..."></textarea><div class="composer-actions"><span class="muted">Basket Lane Support</span><button class="primary">Send message</button></div></form><div class="conversation-actions"><button id="escalate" class="secondary">Ask for a person</button><button id="close" class="ghost-dark">Close conversation</button></div></section></div></section>
+    <section id="staff" hidden><div class="page-heading"><div><div class="eyebrow">SUPPORT OPERATIONS</div><h1>Review desk</h1><p class="muted">Prioritise exceptions and understand every automated decision.</p></div><button id="refresh" class="secondary">Refresh queue</button></div><div id="metrics" class="metric-grid"></div><div class="staff-layout"><section class="card queue-panel"><div class="section-heading"><div><h2>Escalation queue</h2><p class="muted">Cases that need a support specialist.</p></div><label class="queue-filter">Status <select id="queue-status"><option value="">All cases</option><option value="open">Open</option><option value="resolved">Resolved</option></select></label></div><div id="queue"></div></section><aside class="card decisions-panel"><div class="section-heading"><div><h2>Decision activity</h2><p class="muted">Recent refund policy outcomes.</p></div></div><div id="decisions"></div></aside></div><section id="assistant" class="card assistant-panel" hidden><div class="assistant-heading"><div><div class="eyebrow">STAFF AI ASSISTANT</div><h2>Investigation workspace</h2><p class="muted">Read-only analysis to help you understand the case. The policy engine and staff permissions remain authoritative.</p></div><button id="close-assistant" class="ghost-dark">Close</button></div><div class="assistant-grid"><div><div id="assistant-case" class="assistant-case"></div><h3>Investigation report</h3><div id="assistant-report"></div></div><div class="assistant-chat"><div id="assistant-messages" aria-live="polite"></div><form id="assistant-form"><textarea name="content" required maxlength="4000" placeholder="Ask why this was rejected, what to check, or draft a customer response..."></textarea><button class="primary wide">Ask assistant</button></form></div></div></section></section>
   </main>
-  <footer>Basket Lane <span>Order support, with a person in control.</span></footer>
 </body>
 </html>

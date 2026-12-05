@@ -1,0 +1,8 @@
+.git
+.venv
+*.pyc
+__pycache__
+.test-data
+.eval-data
+basket.sqlite3
+.env

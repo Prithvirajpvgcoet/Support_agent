@@ -1,0 +1,14 @@
+CREATE TABLE IF NOT EXISTS customers(id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL, city TEXT, credential TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'customer', created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id), expires BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id), amount_paid NUMERIC NOT NULL, payment_status TEXT NOT NULL, status TEXT NOT NULL, record TEXT NOT NULL, policy TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS orders_owner ON orders(customer_id);
+CREATE TABLE IF NOT EXISTS order_items(order_id TEXT NOT NULL REFERENCES orders(id), item TEXT, qty INTEGER, price NUMERIC);
+CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id), status TEXT NOT NULL DEFAULT 'open', created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS conversations_owner ON conversations(customer_id);
+CREATE TABLE IF NOT EXISTS messages(seq BIGSERIAL PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id), role TEXT NOT NULL, content TEXT NOT NULL, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS messages_history ON messages(conversation_id,seq);
+CREATE TABLE IF NOT EXISTS refund_requests(id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id), customer_id TEXT NOT NULL REFERENCES customers(id), conversation_id TEXT NOT NULL REFERENCES conversations(id), amount NUMERIC NOT NULL, reason TEXT NOT NULL, status TEXT NOT NULL, idempotency_key TEXT UNIQUE NOT NULL, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS refund_status ON refund_requests(status);
+CREATE TABLE IF NOT EXISTS refund_decisions(request_id TEXT PRIMARY KEY REFERENCES refund_requests(id), rule_results TEXT NOT NULL, decided_by TEXT NOT NULL, outcome TEXT NOT NULL, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS agent_events(message_id BIGINT PRIMARY KEY REFERENCES messages(seq), intent TEXT, classifier TEXT, calls TEXT, trace TEXT, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS escalations(id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id), reason TEXT NOT NULL, status TEXT DEFAULT 'open', assigned_staff TEXT REFERENCES customers(id), resolved_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP);
