@@ -90,6 +90,8 @@ def test_database_customer_journey(service,monkeypatch):
     assert staff('refund-alerts/' + alert_id + '/retry', {})[1]['status'] == 'created'
     queue=staff('staff')[1]
     assert len(queue)==7 and all(e['history'] for e in queue)
+    filtered_queue = staff('staff?status=open')[1]
+    assert isinstance(filtered_queue, list) and all(item['status'] == 'open' for item in filtered_queue)
     paged_queue = staff('staff?page=1&page_size=2&status=open')[1]
     assert paged_queue['pagination']['page_size'] == 2
     assigned = staff('staff/' + queue[0]['id'] + '/assign', {'priority': 'high'})

@@ -65,5 +65,11 @@ try {
  assert.match(await evaluate("document.getElementById('metrics').textContent"),/Refund alerts1/);
  assert.match(await evaluate("document.getElementById('queue').textContent"),/llm_classify/);
  assert.match(await evaluate("document.getElementById('decisions').textContent"),/policy-engine|approved/);
- console.log('Passed browser journey: history, tracking, eligibility, one refund alert, refund status, eight exceptions and staff dashboard.');
+ await evaluate("document.querySelector('#queue .case-card button').click()");
+ await wait(()=>evaluate("!document.getElementById('assistant').hidden"));
+ assert.match(await evaluate("document.getElementById('assistant').textContent"),/Investigation|case|policy/i);
+ await evaluate("document.getElementById('queue-status').value='open';document.getElementById('queue-status').dispatchEvent(new Event('change'))");
+ await settle();
+ assert.ok(await evaluate("document.querySelectorAll('#queue .case-card').length >= 1"));
+ console.log('Passed browser journey: customer flows, refund alert, staff queue filtering, and AI case review.');
 } finally {ws?.close();edge.kill();proc.kill();}

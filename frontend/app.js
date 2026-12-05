@@ -65,7 +65,9 @@ async function loadAssistantMessages() {
 async function renderStaff() {
   el('customer').hidden = true; el('staff').hidden = false;
   const status = el('queue-status')?.value || '';
-  const [operations, queue] = await Promise.all([api('operations'), api('staff' + (status ? '?status=' + encodeURIComponent(status) : ''))]); el('metrics').replaceChildren();
+  const [operations, queueResponse] = await Promise.all([api('operations'), api('staff' + (status ? '?status=' + encodeURIComponent(status) : ''))]);
+  const queue = Array.isArray(queueResponse) ? queueResponse : (queueResponse.items || []);
+  el('metrics').replaceChildren();
   const metrics = [['Open escalations', queue.filter(item => item.status === 'open').length, 'Needs attention'], ['Auto resolved', operations.auto_resolved, 'Handled by workflow'], ['Refund alerts', operations.alerts_created, 'Awaiting payment processing'], ['Recent decisions', operations.decisions.length, 'Policy checks']];
   for (const [label, value, note] of metrics) { const card = text(el('metrics'), undefined, 'article', 'metric-card'); text(card, label, 'span', 'metric-label'); text(card, value, 'strong', 'metric-value'); text(card, note, 'span', 'metric-note'); }
   el('queue').replaceChildren(); if (!queue.length) text(el('queue'), 'No escalations are waiting.', 'p', 'empty-state');

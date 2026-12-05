@@ -21,7 +21,8 @@ def query_options(query):
     if page < 1 or page_size < 1 or page_size > 100:
         raise Problem(400, 'Pagination must use page >= 1 and page_size between 1 and 100',
                       code='invalid_pagination')
-    return {'page': page, 'page_size': page_size, 'paginated': bool(query)}
+    paginated = any(key in query for key in ('page', 'page_size', 'limit'))
+    return {'page': page, 'page_size': page_size, 'paginated': paginated}
 
 
 def paginate(items, options):
