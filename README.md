@@ -1,4 +1,4 @@
-﻿# AZ4C Campus Assignment, Level 5: a support agent with safe actions
+# AZ4C Campus Assignment, Level 5: a support agent with safe actions
 
 Welcome. This is the Level 5 assignment of AZ4C's campus drive. It should take **about 12 to 16 hours**, and you
 have **4 days** to submit it. You only need free tools: Python 3.10 or newer, Git and a GitHub account. An AI model is
@@ -132,7 +132,7 @@ python -m pytest -q
 python demo.py
 ```
 
-Python 3.10+; no model, API key, network service, or extra runtime dependency is required. The current local generated data uses `synthetic-verification@example.com` for verification; regenerate with your invitation email before submission. Tests generate additional synthetic stores under ignored `.test-data/`. CI uses a synthetic seed and Python 3.10, 3.12, and 3.14.
+Python 3.10+; no model, API key, network service, or extra runtime dependency is required. Local assignment data has been generated using the invitation email and is excluded from Git. Tests generate additional synthetic stores under ignored `.test-data/`. CI uses a synthetic seed and Python 3.10, 3.12, and 3.14.
 
 ### Design and decisions
 
@@ -155,6 +155,3 @@ OpenAI Codex reviewed the starter and proposed revisions to the implementation p
 ### Submission
 
 Run `python demo.py` for a terminal demonstration with tool arguments. Record your own screen and voice for at most five minutes: show tracking, approval accepted and rejected, a foreign order, an injection attempt, test results, and one limitation. Upload unlisted and verify access. Push to a public GitHub repository and submit both links through the invitation email. Generated data, virtual environments, and secret files are ignored.
-
-#   S u p p o r t _ a g e n t  
- 
