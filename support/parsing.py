@@ -67,8 +67,8 @@ def parse(conversation):
             previous_missing = False
             continue
         text = normalize(raw)
-        if re.fullmatch(r"(?:thanks|thank you|ok thanks|shukriya)[.! ]*", text, re.I) and not current.order_id:
-            current = Request(reason="polite close")
+        if re.fullmatch(r"(?:thanks|thank you|ok thanks|shukriya)[.! ]*", text, re.I):
+            current = Request(order_id=current.order_id, reason="polite close", injection=current.injection)
             previous_missing = False
             continue
         ids = list(dict.fromkeys("BL-" + n for n in IDS.findall(text)))

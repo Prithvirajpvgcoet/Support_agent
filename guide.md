@@ -73,6 +73,8 @@ Eligible requests create one policy decision and one refund alert. Repeated requ
 
 Sign in as staff@example.com. The dashboard supports escalation filtering, priority, SLA dates, assignment, customer information requests, customer replies, resolution, refund alerts, policy activity, and AI investigation.
 
+For a complete case journey, first raise an exception from the customer account (for example, `Refund BL-10002`). On the staff dashboard select **Review case and respond**, read the conversation and policy record, then select **Assign to me**. Use the response form to request missing information or send an update. If information is requested, the customer can answer in the same conversation. When the case has a documented outcome, enter a customer-facing resolution and select **Resolve case**. The customer sees the response in the conversation and a notification in **Support updates**. AI analysis is available from **Ask AI for case analysis** in the case workspace and cannot change the decision.
+
 Open an escalation and select Open AI case review. Try:
 
 ~~~text

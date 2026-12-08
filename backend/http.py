@@ -8,6 +8,7 @@ The public imports are retained because the demo server and existing tests use
 import json
 import logging
 import os
+import re
 import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
@@ -49,6 +50,13 @@ class PlatformHandler(BaseHTTPRequestHandler):
             elif self.command == 'GET' and path in assets:
                 name, mime = assets[path]
                 result = (ROOT / 'frontend' / name).read_bytes()
+            elif self.command == 'GET' and re.fullmatch(r'/js/[a-z0-9_-]+\.js', path):
+                module_path = (ROOT / 'frontend' / path.lstrip('/')).resolve()
+                js_root = (ROOT / 'frontend' / 'js').resolve()
+                if js_root not in module_path.parents or not module_path.is_file():
+                    raise Problem(404, 'Unknown route')
+                mime = 'text/javascript'
+                result = module_path.read_bytes()
             elif self.command == 'GET' and path == '/openapi.json':
                 result = docs()
             elif path.startswith('/api/'):

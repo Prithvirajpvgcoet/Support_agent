@@ -58,10 +58,18 @@ def _context(db, session):
 def build_report(db, session, question=''):
     refund, history, previous = _context(db, session)
     if not refund:
-        return {'case_overview': {'status': 'No refund request linked', 'request_id': None},
-                'policy_evaluation': [], 'historical_analysis': [],
-                'assessment': {'summary': 'Select an escalation or refund request to investigate.', 'missing_information': ['refund request']},
-                'recommended_actions': ['Open a linked refund case'], 'draft_customer_response': ''}, 'No linked refund case is available for analysis.'
+        case = db.execute('SELECT e.reason,e.status,v.customer_id,v.id AS conversation_id FROM escalations e JOIN conversations v ON v.id=e.conversation_id WHERE e.id=?', (session['escalation_id'],)).fetchone() if session['escalation_id'] else None
+        conversation = _rows(db, 'SELECT role,content,created_at FROM messages WHERE conversation_id=? ORDER BY seq', (case['conversation_id'],)) if case else []
+        summary = (f"Do not process refund — {case['reason']}." if case
+                   else 'Do not process refund — no linked support case.')
+        report = {'case_overview': {'status': case['status'] if case else 'unlinked', 'request_id': None},
+                  'policy_evaluation': {'conditions': [], 'decision': 'not evaluated', 'decided_by': 'none'},
+                  'historical_analysis': {'conversation': conversation, 'previous_refunds': []},
+                  'assessment': {'summary': summary, 'missing_information': ['refund request']},
+                  'recommended_actions': ['Read the customer conversation and ask for missing order details before making a refund assessment.'],
+                  'draft_customer_response': 'A support specialist is reviewing your case. Please share the order number and any relevant details.',
+                  'metadata': {'model_name': 'deterministic-policy-context', 'prompt_version': PROMPT_VERSION, 'latency_ms': 0, 'confidence': 1.0, 'uncertainty': ['No refund decision exists'], 'citations': [{'source': 'escalations', 'fields': ['reason', 'status']}, {'source': 'messages', 'fields': ['role', 'content']} ]}}
+        return report, summary
     record = json.loads(refund['record'])
     policy = json.loads(refund['policy'])
     rules = json.loads(refund['rule_results'])
@@ -75,7 +83,14 @@ def build_report(db, session, question=''):
     inconsistencies = []
     if refund['status'] == 'approved' and not refund['alert_status']: inconsistencies.append('Approved request has no refund alert')
     if refund['status'] == 'approved' and not rules.get('no_prior_request', True): inconsistencies.append('Stored approval conflicts with a previous refund request')
-    summary = 'The refund passed every stored policy check and an alert was created for processing.' if not failed and refund['status'] == 'approved' else ('The policy engine blocked this refund because ' + ', '.join(failed) + '.') if failed else 'The request is awaiting a complete review.'
+    if not failed and not inconsistencies and refund['status'] == 'approved':
+        summary = 'Process refund — all policy checks passed.'
+    elif failed:
+        summary = 'Do not process refund — failed ' + ', '.join(failed) + '.'
+    elif inconsistencies or missing:
+        summary = 'Do not process refund — check ' + ', '.join(inconsistencies or missing) + '.'
+    else:
+        summary = 'Do not process refund — awaiting complete review.'
     actions = ['Confirm the stored order and payment records']
     if failed: actions.append('Explain the failed condition to the customer and request clarification if the record may be incomplete')
     if missing or inconsistencies: actions.append('Review the missing or conflicting records before taking an exception action')
@@ -99,24 +114,28 @@ def build_report(db, session, question=''):
                            'citations': citations}}
     answer = summary
     question = question.lower()
-    if 'what should' in question or 'check' in question: answer = 'Before proceeding, ' + '; '.join(actions) + '.'
+    if 'what should' in question or 'check' in question:
+        verdict = 'Process refund' if not failed and not inconsistencies and refund['status'] == 'approved' else 'Do not process refund'
+        detail = ', '.join(failed or missing or inconsistencies or ['order status and refund alert'])
+        answer = f'{verdict} — check {detail}.'
     if 'draft' in question: answer = report['draft_customer_response']
-    if 'why' in question and failed: answer = 'The stored policy decision failed these conditions: ' + ', '.join(failed) + '.'
+    if 'why' in question and failed: answer = 'Do not process refund — failed ' + ', '.join(failed) + '.'
     if enabled():
         try:
             prompt = {'case_overview': report['case_overview'], 'policy_evaluation': report['policy_evaluation'],
-                      'assessment': report['assessment'], 'recommended_actions': report['recommended_actions'],
-                      'staff_question': question}
+                      'assessment': report['assessment'], 'staff_question': question}
             started = time.perf_counter()
-            result = llm.chat([{'role': 'system', 'content': 'You are a read-only support staff assistant. Explain the supplied case clearly. Never approve, reject, or execute a refund. Never invent missing facts. Keep the answer concise and actionable.'},
+            result = llm.chat([{'role': 'system', 'content': 'Reply in ONE short line only: start with "Process refund —" or "Do not process refund —" followed by a short reason from the supplied facts. Never approve, reject, or execute a refund.'},
                                {'role': 'user', 'content': json.dumps(_external_safe(prompt), ensure_ascii=False)}], tools=None, temperature=0, timeout=15)
             report['metadata']['latency_ms'] = round((time.perf_counter() - started) * 1000)
             content = _valid_model_answer(result)
             if content:
-                answer = content
-                report['metadata']['model_name'] = os.getenv('SUPPORT_LLM_MODEL', 'configured-llm')
-                report['metadata']['confidence'] = 0.7
-                report['metadata']['uncertainty'] = uncertainties + ['Narrative generated by an optional model; verify against cited records.']
+                line = content.splitlines()[0].strip()[:200]
+                if 'draft' in question or line.startswith(('Process refund', 'Do not process refund')):
+                    answer = line
+                    report['metadata']['model_name'] = os.getenv('SUPPORT_LLM_MODEL', 'configured-llm')
+                    report['metadata']['confidence'] = 0.7
+                    report['metadata']['uncertainty'] = uncertainties + ['Narrative generated by an optional model; verify against cited records.']
         except Exception:
             report['metadata']['uncertainty'] = uncertainties + ['Optional model unavailable; deterministic report used.']
     return report, answer

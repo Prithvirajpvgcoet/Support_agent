@@ -37,7 +37,7 @@ class PostgresDatabase:
         with self.connect(True) as db:
             db.execute('CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP)')
             applied = {row['version'] for row in db.execute('SELECT version FROM schema_migrations').fetchall()}
-            for version in (1, 2, 3, 4, 5, 6, 7, 8):
+            for version in (1, 2, 3, 4, 5, 6, 7, 8, 9):
                 if version in applied:
                     continue
                 migration = (ROOT / 'backend' / 'migrations' / f'{version:03d}_postgres.sql').read_text(encoding='utf-8')

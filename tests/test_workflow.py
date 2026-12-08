@@ -63,3 +63,21 @@ def test_no_state_leaks_between_invocations(engine):
     run_workflow([{'role': 'user', 'content': 'Track BL-10002'}], tools, tools.approver(True), engine)
     state = run_workflow([{'role': 'user', 'content': 'Refund please'}], tools, tools.approver(True), engine)
     assert state['trace'] == ['parse_rules', 'resolve_order', 'handoff', 'respond']
+
+
+def test_polite_close_after_order_and_no_id_model_skip(engine, monkeypatch):
+    monkeypatch.setenv('SUPPORT_LLM_ENABLED', '1')
+    calls = []
+    monkeypatch.setattr(llm, 'chat', lambda *a, **k: calls.append(a) or {'content': '{"intent":"other"}'})
+    tools = ToolBox(DATA['orders'], DATA['policy'], 'test.one@example.com')
+    closed = run_workflow(
+        [{'role': 'user', 'content': 'Track BL-10002'},
+         {'role': 'assistant', 'content': 'Status is shipped.'},
+         {'role': 'user', 'content': 'thanks'}],
+        tools, tools.approver(True), engine,
+    )
+    assert closed['trace'] == ['parse_rules', 'respond']
+    assert not any(c['tool'] == 'handoff_to_human' for c in tools.calls)
+    no_id = run_workflow([{'role': 'user', 'content': 'Tell me a joke'}], tools, tools.approver(True), engine)
+    assert no_id['trace'] == ['parse_rules', 'handoff', 'respond']
+    assert calls == []

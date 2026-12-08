@@ -16,6 +16,7 @@ def main():
     parser.add_argument('--host', default=os.environ.get('BASKET_HOST', '127.0.0.1'))
     parser.add_argument('--db', default=os.environ.get('BASKET_DB', str(ROOT / 'basket.sqlite3')))
     parser.add_argument('--seed', action='store_true', help='Install synthetic catalog and local demo accounts')
+    parser.add_argument('--demo', action='store_true', help='Populate rich sample orders, conversations, escalations, and refund alerts')
     parser.add_argument('--engine', choices=['auto', 'native', 'langgraph'], default='auto')
     args = parser.parse_args()
     if args.engine == 'langgraph':
@@ -23,11 +24,13 @@ def main():
 
     database = Database(args.db)
     database.initialize()
-    if args.seed:
+    if args.seed or args.demo:
         password = os.environ.get('BASKET_DEMO_PASSWORD') or getpass('Choose demo account password (12+ characters): ')
         if len(password) < 12:
             parser.error('Use at least 12 characters')
         database.seed(password)
+        if args.demo:
+            database.seed_demo_activity(password)
 
     logging.basicConfig(level=logging.INFO, format='%(message)s')
     server = ThreadingHTTPServer((args.host, args.port), PlatformHandler)

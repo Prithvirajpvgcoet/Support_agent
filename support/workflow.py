@@ -57,7 +57,11 @@ def nodes_for(tools, approve):
             return {'request': request, 'reply': 'You’re welcome! Is there anything else I can help with?', 'next': 'respond'}
         if request.reason:
             return {'request': request, **reject(request.reason)}
-        return {'request': request, 'next': 'llm_classify' if request.intent == 'other' else 'resolve_order'}
+        if request.intent == 'other':
+            if not request.order_id:
+                return {'request': request, **reject('unclear request or missing order id')}
+            return {'request': request, 'next': 'llm_classify'}
+        return {'request': request, 'next': 'resolve_order'}
 
     def llm_classify(state):
         intent = classify(state['conversation'])
