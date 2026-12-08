@@ -1,9 +1,15 @@
 """Seed the local database with rich dummy orders, conversations, escalations, alerts, and notifications."""
 import argparse
 import os
+import sys
 from getpass import getpass
+from pathlib import Path
 
-from backend.database import ROOT, Database
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from backend.database import Database
 
 
 def main():

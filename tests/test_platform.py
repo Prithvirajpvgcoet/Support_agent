@@ -175,11 +175,12 @@ def test_seed_demo_activity_is_idempotent(tmp_path):
     database.seed_demo_activity('basket-test-password')
     with database.connect() as conn:
         assert conn.execute('PRAGMA user_version').fetchone()[0] == 9
-        assert conn.execute("SELECT count(*) FROM orders WHERE customer_id='test.one@example.com'").fetchone()[0] == 8
+        assert conn.execute("SELECT count(*) FROM orders WHERE customer_id='test.one@example.com'").fetchone()[0] == 12
+        assert conn.execute("SELECT count(*) FROM orders WHERE customer_id='test.two@example.com'").fetchone()[0] == 4
         assert conn.execute('SELECT count(*) FROM refund_alerts').fetchone()[0] == 3
         assert conn.execute('SELECT count(*) FROM pending_approvals').fetchone()[0] == 1
-        assert conn.execute('SELECT count(*) FROM escalations').fetchone()[0] == 4
-        assert conn.execute('SELECT count(*) FROM notifications').fetchone()[0] == 4
+        assert conn.execute('SELECT count(*) FROM escalations').fetchone()[0] == 5
+        assert conn.execute('SELECT count(*) FROM notifications').fetchone()[0] == 5
     database.close()
 
 
